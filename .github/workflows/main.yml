@@ -1,0 +1,38 @@
+name: APK Derle
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Zip varsa aç
+        run: |
+          for z in $(find . -name '*.zip' -not -path './.git/*'); do
+            echo "Açılıyor: $z"; unzip -o -q "$z" -d proje_zip
+          done
+      - name: Proje klasörünü bul
+        run: |
+          f=$(find . -path '*/app/build.gradle.kts' -not -path './.git/*' | head -1)
+          if [ -z "$f" ]; then echo "app/build.gradle.kts bulunamadı!"; find . -not -path './.git/*' | head -80; exit 1; fi
+          d=$(dirname "$(dirname "$f")")
+          echo "PROJ=$d" >> $GITHUB_ENV
+          echo "Proje klasörü: $d"; ls -la "$d"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+      - name: Release APK derle
+        run: cd "$PROJ" && gradle assembleRelease --no-daemon
+      - name: APK adını düzenle
+        run: cp "$PROJ"/app/build/outputs/apk/release/app-release.apk GeceModu.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GeceModu-APK
+          path: GeceModu.apk
